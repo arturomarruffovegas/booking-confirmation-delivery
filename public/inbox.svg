@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 114" fill="none">
+  <defs>
+    <linearGradient id="back" x2="0.2" y2="1">
+      <stop stop-color="#9b82fa"/><stop offset="1" stop-color="#7353db"/>
+    </linearGradient>
+    <linearGradient id="pocket" x2=".9" y2=".5">
+      <stop stop-color="#c6bafe"/><stop offset="1" stop-color="#9b81f9"/>
+    </linearGradient>
+    <linearGradient id="flap" x2="0.2" y2="1">
+      <stop stop-color="#b7a4ff"/><stop offset="1" stop-color="#9273f1"/>
+    </linearGradient>
+    <filter id="blur" x="-.4" y="-1.5" width="1.8" height="4"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <path d="M5 76c14-24 66-4 58-23-9-22-34 22 3 25 25 3 47-26 65-22M191 58c28 22 72-5 62-20-8-11-22 4-6 14 15 11 35 3 63-19" stroke="#b9a4f8" stroke-dasharray="3 5" stroke-width="1.5" stroke-linecap="round"/>
+  <path fill="#9c80f7" d="m100 21 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm118 50 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+  <circle cx="220" cy="24" r="3.5" fill="#c1affa"/><circle cx="91" cy="86" r="2.7" fill="#b09aef"/>
+  <ellipse cx="163" cy="101" rx="47" ry="4" fill="#5736be" opacity=".21" filter="url(#blur)"/>
+  <g transform="rotate(-8 160 58)">
+    <path d="M116 50 154 17q6-5 12 0l38 33v40q0 6-6 6h-76q-6 0-6-6Z" fill="url(#back)"/>
+    <rect x="127" y="26" width="66" height="60" rx="6" fill="#e4defd" stroke="#8c71e0"/>
+    <rect x="128" y="26" width="65" height="58" rx="6" fill="white"/>
+    <rect x="140" y="39" width="40" height="4.5" rx="2.25" fill="#d4c9ff"/>
+    <rect x="140" y="49" width="26" height="4.5" rx="2.25" fill="#e7e0ff"/>
+    <path fill="url(#pocket)" d="M116 49 160 76 204 49v41q0 6-6 6h-76q-6 0-6-6z"/>
+    <path fill="url(#flap)" d="m117 94 37-27q6-4 12 0l37 27q-2 3-6 3h-74q-4 0-6-3Z"/>
+    <path d="m118 93 36-26q6-4 12 0l36 26" stroke="#dcd2ff" stroke-width="1.2"/>
+  </g>
+</svg>

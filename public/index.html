@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay · Booking confirmations</title>
+  <link rel="icon" href="/relay.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M7 17 18 6M7 6h11v11"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.5Q12 12.5 12 14m0 2.7h.01"/></symbol>
+    <symbol id="ticket" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v4a2 2 0 0 0 0 4v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a2 2 0 0 0 0-4V6a1 1 0 0 1 1-1Zm11 0v2m0 4v2m0 4v2"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M5 8a8 8 0 0 1 15 2M4 14a8 8 0 0 0 15 2"/></symbol>
+    <symbol id="at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-4.7 7.9"/></symbol>
+    <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="activity" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+
+  <header>
+    <nav class="wrap">
+      <div class="brand"><img src="/relay.svg" alt="">Relay</div>
+      <button id="explain"><svg><use href="#help"/></svg>How it works</button>
+      <a href="/docs" target="_blank" rel="noopener" class="docs">
+        <svg><use href="#book"/></svg>Swagger UI<svg><use href="#external"/></svg>
+      </a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Booking confirmations</h1>
+        <p>Create a booking and follow its confirmation from the server to the guest.</p>
+      </div>
+      <span id="connection" role="status">Connecting</span>
+    </div>
+    <div class="panels">
+      <section>
+        <div class="heading">
+          <h2><span class="icon"><svg><use href="#ticket"/></svg></span>New booking</h2>
+          <code class="route"><b>POST</b> /bookings</code>
+        </div>
+        <form id="booking">
+          <label for="reservation">Reservation ID</label>
+          <div class="field">
+            <svg><use href="#hash"/></svg>
+            <input id="reservation" value="R123" required maxlength="80" pattern=".*\S.*" autocomplete="off">
+            <button type="button" id="generate" title="Generate a new reservation ID" aria-label="Generate a new reservation ID"><svg><use href="#refresh"/></svg></button>
+          </div>
+          <label for="guest">Guest contact</label>
+          <div class="field">
+            <svg><use href="#at"/></svg>
+            <input id="guest" value="ana@example.com" required maxlength="160" pattern=".*\S.*" autocomplete="off">
+          </div>
+          <button type="submit" class="primary"><svg><use href="#plus"/></svg>Create booking</button>
+          <p id="error" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="guest">
+        <div class="heading">
+          <h2><span class="icon"><svg><use href="#phone"/></svg></span>Guest inbox</h2>
+          <label class="switch"><span id="onlineText">Online</span><input type="checkbox" id="online" role="switch" aria-label="Guest online" checked></label>
+        </div>
+        <div class="inbox" aria-live="polite">
+          <div id="empty">
+            <img src="/inbox.svg" alt="">
+            <strong id="emptyTitle">Waiting for a confirmation</strong>
+            <p id="emptyDetail">The guest’s code will appear here.</p>
+          </div>
+          <div id="messages" hidden></div>
+        </div>
+        <label class="switch loss">
+          <span>Drop next acknowledgement<small>The guest gets the code, but the reply is lost.</small></span>
+          <input type="checkbox" id="dropNextAck" role="switch">
+        </label>
+      </section>
+    </div>
+
+    <section class="log">
+      <div class="heading">
+        <h2><span class="icon"><svg><use href="#activity"/></svg></span>Delivery log</h2>
+        <div class="totals"><span id="pending">0 pending</span><span id="delivered">0 delivered</span></div>
+      </div>
+      <ol id="events" aria-label="Delivery events, newest first"></ol>
+    </section>
+    <footer>Local simulation only. No emails or external messages are sent.</footer>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <h2 id="guideTitle">How delivery works</h2>
+    <ol>
+      <li><b>Create a booking.</b> The server saves a unique code and a pending delivery together. The response contains only the reservation ID.</li>
+      <li><b>Try going offline.</b> Switch the guest offline before booking. The server retries after 2, 4, 8 and then every 10 seconds. Switch back online to let the next attempt through.</li>
+      <li><b>Drop an acknowledgement.</b> Turn this on before a new booking. The guest saves the message but loses the reply. On retry, it recognizes the code and replies without adding a second copy.</li>
+      <li><b>Look up a booking.</b> Select a code in the guest inbox to run the GET request and see the saved details.</li>
+    </ol>
+  </dialog>
+  <dialog id="lookup" aria-labelledby="lookupTitle">
+    <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <h2 id="lookupTitle">Booking details</h2>
+    <p id="request"></p>
+    <pre id="response"></pre>
+  </dialog>
+</body>
+</html>

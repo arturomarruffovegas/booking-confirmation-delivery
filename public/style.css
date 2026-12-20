@@ -1,0 +1,135 @@
+@font-face { font-family: Inter; src: url('/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap }
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #1b2034;
+  background: #f7f8fc;
+  --purple: #6341e4;
+  --muted: #656e84;
+  --border: #e1e4ed;
+  --mono: 'SFMono-Regular', Consolas, monospace;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, ol { margin: 0 }
+body { font-size: 14px; -webkit-font-smoothing: antialiased }
+[hidden], .symbols { display: none !important }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+button, a, input { color: inherit; font: inherit }
+button, a, .switch, input[type=checkbox] { cursor: pointer }
+button, a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: none; border: none; font-weight: 550; padding: 0; text-decoration: none }
+button:hover, a:hover { color: var(--purple) }
+button:disabled { opacity: .55; cursor: wait }
+:focus-visible { outline: 3px solid #9880fc; outline-offset: 3px }
+.wrap { max-width: 1112px; padding-inline: 32px; margin-inline: auto }
+header { border-bottom: 1px solid var(--border); background: white }
+nav, .brand, .intro, .heading, h2, .switch, .totals, .field, .receipt, .event { display: flex; align-items: center }
+nav { gap: 26px; height: 72px; color: #414860; font-size: 13px }
+.brand { margin-right: auto; gap: 9px; color: #1a1c30; font-size: 24px; font-weight: 770; letter-spacing: -1.1px }
+.brand img { width: 34px }
+.docs { padding: 10px 14px; border: 1px solid #dce0e9; border-radius: 9px; box-shadow: 0 1px 2px #25204508 }
+.docs svg:last-child { width: 15px }
+.intro { margin: 40px 0 28px; justify-content: space-between; gap: 16px }
+h1 { font-size: clamp(28px, 3vw, 34px); font-weight: 710; letter-spacing: -.045em }
+.intro p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55 }
+#connection, .totals span { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; color: #555f75; font-size: 13px; white-space: nowrap }
+#connection::before, .totals span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #a6afbf }
+#connection.connected::before, #delivered::before { background: #19ac7b }
+#connection.connected::before { box-shadow: 0 0 0 4px #dff5ed }
+#pending::before { background: #eea632 }
+
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px }
+section, dialog { background: white; border: 1px solid var(--border); border-radius: 18px; padding: 26px; box-shadow: 0 3px 6px #25204504, 0 1px 2px #25204504 }
+.heading { justify-content: space-between; gap: 8px; margin-bottom: 24px }
+h2 { font-size: 19px; font-weight: 670; letter-spacing: -.035em; gap: 11px }
+.icon { display: grid; place-items: center; width: 36px; height: 36px; background: #f0edff; color: var(--purple); border-radius: 11px }
+.icon svg { width: 21px; height: 21px }
+.route { color: #566077; font: 13px var(--mono) }
+.route b { font: 700 10.5px Inter, sans-serif; color: #127556; background: #e3f7ef; padding: 4px 6px; border-radius: 5px; vertical-align: 1px }
+label { font-size: 13.5px; font-weight: 570 }
+.field { margin: 8px 0 19px; height: 46px; gap: 10px; background: #fff; border: 1px solid #d8dce7; box-shadow: 0 1px 3px #25204508; border-radius: 9px; padding: 0 13px; color: #8690a5 }
+.field input { min-width: 0; width: 100%; height: 100%; padding: 0; color: #272c42; font-size: 15px; border: none; outline: 0; background: transparent }
+.field:focus-within { border-color: #947af5; box-shadow: 0 0 0 3px #ede9ff }
+.field button { padding: 8px; margin-right: -8px; color: #747f96 }
+.field button:hover { color: var(--purple) }
+.primary { width: 100%; margin-top: 5px; height: 46px; border-radius: 9px; color: white; font-weight: 600; font-size: 14.5px; background: linear-gradient(110deg,#7350ef,#603ce0); box-shadow: 0 2px 4px #4527bf26 }
+.primary:hover { color: white; filter: brightness(.94) }
+#error:not(:empty) { color: #ad3039; margin-top: 12px; line-height: 1.5 }
+
+.guest { display: flex; flex-direction: column }
+.switch { gap: 11px; justify-content: space-between }
+#onlineText { color: #687189; font-size: 13px }
+.switch:has(:checked) #onlineText { color: #12825f }
+input[type=checkbox] { flex: none; appearance: none; padding: 3px; margin: 0; width: 38px; border-radius: 30px; background: #c4cad8; transition: background .15s }
+input[type=checkbox]::before { content: ''; display: block; height: 16px; width: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #27324944; transition: transform .15s }
+input[type=checkbox]:checked { background: var(--purple) }
+#online:checked { background: #16aa79 }
+input[type=checkbox]:checked::before { transform: translateX(16px) }
+.inbox { display: grid; align-items: center; position: relative; min-height: 178px; flex: 1; background: radial-gradient(ellipse at 50% 10%, #ece8ff, transparent 75%), #f7f6ff; border: 1px solid #ebe8fc; border-radius: 12px }
+#empty { text-align: center; padding: 8px 0 17px }
+#empty img { display: block; width: 72%; max-width: 272px; margin: 0 auto 6px }
+#empty strong { display: block; font-weight: 620; font-size: 15px; color: #353053; letter-spacing: -.02em }
+#empty p, .loss small { color: var(--muted); font-size: 13px; margin-top: 5px; line-height: 1.45; font-weight: 400; display: block }
+.loss { margin-top: 21px }
+#messages { position: absolute; inset: 0; overflow-y: auto; padding: 12px }
+.receipt { gap: 12px; justify-content: space-between; border: 1px solid #e2dcf8; background: #fff; border-radius: 10px; padding: 14px }
+.receipt + .receipt { margin-top: 9px }
+.receipt div { min-width: 0; overflow-wrap: anywhere }
+.receipt strong { font-weight: 620 }
+.receipt small { display: block; color: var(--muted); margin-top: 4px; font-size: 12px }
+.receipt button { display: block; font: bold 18px var(--mono); color: var(--purple); letter-spacing: 2px; padding: 7px 10px; background: #f2efff; border-radius: 7px; flex: none }
+.receipt button small { font: 550 11px Inter, sans-serif; color: #5334c4; letter-spacing: 0; margin-top: 2px }
+.receipt:only-child { height: 100%; min-height: min-content; padding-inline: 6% }
+.receipt:only-child strong { font-size: 17px }
+.receipt:only-child button { padding: 13px 16px; font-size: 22px }
+.receipt button:hover { background: #e9e4ff }
+
+.log { margin-top: 22px; padding: 0; overflow: hidden }
+.log .heading { padding: 20px 26px; margin: 0; flex-wrap: wrap }
+.totals { gap: 20px }
+#events { padding: 0; max-height: 310px; overflow: auto }
+.event { padding: 16px 26px; gap: 15px; border-top: 1px solid #edf0f5; font-size: 13px; line-height: 1.5; color: #4a546b; overflow-wrap: anywhere }
+.event time { color: #717b91; font: 13px var(--mono) }
+.event b { display: inline-block; min-width: 84px; text-align: center; font-size: 11.5px; font-weight: 600; padding: 3px 8px; color: #535e75; border-radius: 6px; background: #f0f2f7 }
+.event .queued, .event .received { color: #6242c8; background: #efeaff }
+.event .ack { color: #117553; background: #e4f8ee }
+.event .retry, .event .lost { color: #91540a; background: #fff2d6 }
+.event code { color: #252c41; font-family: var(--mono); max-width: 160px }
+footer { margin: 22px 0 30px; color: #747d92; text-align: center; font-size: 12.5px }
+dialog { color: inherit; width: min(490px, 92vw); padding: 30px }
+dialog::backdrop { background: #19143560; backdrop-filter: blur(3px) }
+dialog ol { padding-left: 18px }
+dialog li, dialog p { margin-top: 16px; color: #515b74; line-height: 1.6 }
+dialog li::marker, dialog b { color: #292e44; font-weight: 620 }
+.close { float: right; padding: 5px }
+pre { background: #f3f2fc; padding: 18px; border-radius: 9px; overflow-wrap: anywhere; white-space: pre-wrap }
+
+@media (max-width: 820px) {
+  .wrap { padding-inline: 20px }
+  .panels { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .intro { margin: 26px 0 21px; flex-wrap: wrap; gap: 10px }
+  section { padding: 20px }
+  .log { margin-top: 16px }
+  .log .heading, .event { padding: 16px 20px }
+  .event { flex-wrap: wrap; gap: 8px 12px }
+  .event span { width: 100% }
+  .loss { margin-top: 18px }
+}
+@media (max-width: 530px) {
+  nav { height: 62px; font-size: 12px; gap: 14px }
+  .brand { font-size: 21px; gap: 5px }
+  .brand img { width: 27px }
+  nav button svg, .docs svg:first-child, .route { display: none }
+  .docs { padding: 9px; gap: 3px }
+  .wrap { padding-inline: 14px }
+  .intro p { font-size: 14px }
+  .heading { margin-bottom: 18px }
+  .totals { gap: 12px }
+  .totals span { font-size: 12px; gap: 6px }
+  .receipt { padding: 11px }
+  .receipt button { font-size: 16px; gap: 3px }
+  .receipt:only-child button { padding: 9px; font-size: 18px }
+  .event code { max-width: 105px }
+  h2 { font-size: 17px; gap: 8px }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type=checkbox], input[type=checkbox]::before { transition: none }
+}

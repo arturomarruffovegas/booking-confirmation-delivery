@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <title>Relay · Swagger UI</title>
+  <link rel="icon" href="/relay.svg">
+  <link rel="stylesheet" href="/swagger-ui.css">
+  <style>
+    body { margin: 0; background: #fafafa }
+    nav { background: white; border-bottom: 1px solid #ddd; padding: 18px 3% }
+    nav a { font: 600 15px system-ui; color: #5232c8; text-decoration: none }
+    nav img { width: 24px; vertical-align: middle; margin-right: 8px }
+    .swagger-ui .info { margin: 28px 0 }
+  </style>
+</head>
+<body>
+  <nav><a href="/"><img src="/relay.svg" alt="">Back to the delivery sandbox</a></nav>
+  <main id="swagger"></main>
+  <script src="/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      dom_id: '#swagger',
+      url: '/openapi.json',
+      validatorUrl: null,
+      defaultModelsExpandDepth: -1,
+      tryItOutEnabled: true
+    })
+  </script>
+</body>
+</html>

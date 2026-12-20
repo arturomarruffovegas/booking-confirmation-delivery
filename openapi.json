@@ -1,0 +1,118 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Booking confirmation delivery",
+    "version": "1.0.0",
+    "description": "Keep the [guest inbox](/) open in another tab. Expand POST, choose a fresh reservation ID and select **Execute**. Copy the five-character code from the inbox into GET. All delivery stays on this machine."
+  },
+  "paths": {
+    "/bookings": {
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Create a booking and queue its confirmation",
+        "description": "The guest receives the code separately. Repeating the same reservation ID and guest returns the same response without creating another confirmation. The server trims both values and ignores extra fields.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/Booking" } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Booking saved. Delivery may still be pending.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["reservationId"],
+                  "additionalProperties": false,
+                  "properties": { "reservationId": { "$ref": "#/components/schemas/ReservationId" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidBooking" },
+          "409": { "$ref": "#/components/responses/GuestConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "500": { "$ref": "#/components/responses/StorageFailure" }
+        }
+      }
+    },
+    "/{code}": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "Look up a booking by confirmation code",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Five lowercase letters or digits, case sensitive. Replace the example with the code from the guest inbox.",
+            "schema": { "type": "string", "pattern": "^[a-z0-9]{5}$", "example": "a2b34" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking details",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Booking" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidCode" },
+          "404": { "$ref": "#/components/responses/UnknownCode" },
+          "500": { "$ref": "#/components/responses/StorageFailure" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReservationId": {
+        "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S", "example": "R123"
+      },
+      "Booking": {
+        "type": "object",
+        "required": ["reservationId", "guest"],
+        "properties": {
+          "reservationId": { "$ref": "#/components/schemas/ReservationId" },
+          "guest": {
+            "type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S",
+            "description": "Local inbox identifier. No email is sent.",
+            "example": "ana@example.com"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string" } }
+      }
+    },
+    "responses": {
+      "InvalidBooking": {
+        "description": "Malformed JSON or invalid booking fields.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "GuestConflict": {
+        "description": "Another guest already has this reservation ID.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "TooLarge": {
+        "description": "The request body exceeds the size limit.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "InvalidCode": {
+        "description": "The confirmation code has an invalid format.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "UnknownCode": {
+        "description": "No booking matches this code.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "StorageFailure": {
+        "description": "Booking storage is unavailable.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}
