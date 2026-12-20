@@ -1,31 +1,40 @@
 import express from 'express'
-import type { Confirmation, Log } from './delivery.ts'
+import type { Booking, Confirmation, Log } from './delivery.ts'
 import type { JsonFile } from './storage.ts'
 
-export function createGuest(inbox: JsonFile<Confirmation>, log: Log) {
+export function createGuest(bookings: JsonFile<Booking>, inbox: JsonFile<Confirmation>, log: Log) {
   const app = express()
   const settings = { online: true, dropNextAck: false }
 
-  app.post('/confirmations', express.json(), async (req, res) => {
+  app.post('/confirmations/:channel', express.json(), async (req, res) => {
     if (!settings.online) return res.status(503).end()
+    const { reservationId, revision } = req.body
+    const { channel } = req.params
 
-    const { reservationId, guest, confirmationCode } = req.body
-    const isNew = await inbox.update(messages => {
-      if (messages.some(message => message.confirmationCode === confirmationCode)) return false
-      messages.push({ reservationId, guest, confirmationCode })
-      return true
+    // Both simulated channels share a receipt ledger. No network calls inside this lock.
+    const result = await bookings.exclusive(async () => {
+      const booking = (await bookings.read()).find(b => b.reservationId === reservationId)
+      if (!booking || booking.channel !== channel || booking.revision !== revision) return 'stale'
+
+      return inbox.update(messages => {
+        if (messages.some(m => m.reservationId === reservationId)) return 'duplicate'
+        const { guest, channel, confirmationCode } = booking
+        messages.push({ reservationId, guest, channel, confirmationCode })
+        return 'received'
+      })
     })
-    if (isNew) log('received', 'Guest saved the confirmation in the inbox.', reservationId)
+
+    if (result === 'stale') return res.status(409).end()
+    if (result === 'received') log('received', `Guest received one ${channel === 'sms' ? 'SMS' : 'email'}.`, reservationId)
     else log('duplicate', 'Guest recognized a retry and skipped the duplicate.', reservationId)
 
-    // Simulate losing the reply after a successful write, even on a healthy connection.
+    // The inbox entry is the durable guest acknowledgement. Its reply can still get lost.
     if (settings.dropNextAck) {
       settings.dropNextAck = false
       log('lost', 'Guest saved the receipt, but the reply was lost.', reservationId)
       res.destroy()
       return
     }
-    // Retries must also be acknowledged or the server will keep sending them.
     res.status(204).end()
   })
 

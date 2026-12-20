@@ -7,9 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { start } from '../src/app.ts'
 
 const booking = { reservationId: 'R123', guest: 'ana@example.com' }
+const sms = { channel: 'sms', guest: '+12025550123' }
 type State = {
   bookings: { attempts: number, delivered: boolean }[]
-  inbox: { confirmationCode: string }[]
+  inbox: { confirmationCode: string, guest: string, channel: string }[]
 }
 
 async function setup(t: TestContext, generateCode?: () => string) {
@@ -28,7 +29,9 @@ async function setup(t: TestContext, generateCode?: () => string) {
   }
 
   return {
-    book: (body = booking) => send('POST', '/bookings', body),
+    book: (body: object = booking) => send('POST', '/bookings', body),
+    changeContact: (body: object, id = booking.reservationId) =>
+      send('PATCH', '/bookings/' + encodeURIComponent(id) + '/contact', body),
     lookup: (code: string) => fetch(app.url + '/' + code),
     async setGuest(settings: object) {
       assert.equal((await send('PATCH', '/demo/guest', settings)).status, 204)
@@ -91,4 +94,65 @@ test('a lost acknowledgement causes a retry but only one inbox entry', async t =
   const { bookings, inbox } = await waitFor(s => s.bookings[0].delivered)
   assert.ok(bookings[0].attempts >= 2)
   assert.equal(inbox.length, 1)
+})
+
+test('changing a pending email to SMS sends the original code only to the new number', async t => {
+  const codes = ['a2b34', 'ccccc']
+  const { book, setGuest, changeContact, waitFor, lookup } = await setup(t, () => codes.shift()!)
+  await setGuest({ online: false })
+  await book({ ...booking, channel: 'email' })
+  await waitFor(s => s.bookings[0].attempts > 0)
+  assert.equal((await changeContact(sms)).status, 204)
+  await setGuest({ online: true })
+  const { inbox } = await waitFor(s => s.bookings[0].delivered)
+  assert.equal(inbox.length, 1)
+  assert.equal(inbox[0].channel, 'sms')
+  assert.equal(inbox[0].guest, sms.guest)
+  assert.equal(inbox[0].confirmationCode, 'a2b34')
+  assert.deepEqual(await (await lookup('a2b34')).json(), { ...booking, guest: sms.guest })
+})
+
+test('a saved SMS blocks rerouting even when the acknowledgement was lost', async t => {
+  const { book, setGuest, changeContact, waitFor } = await setup(t)
+  await setGuest({ dropNextAck: true })
+  await book({ reservationId: booking.reservationId, ...sms })
+  const pending = await waitFor(s => s.inbox.length === 1 && s.bookings[0].attempts > 0)
+  assert.equal(pending.bookings[0].delivered, false)
+  assert.equal((await changeContact({ channel: 'email', guest: booking.guest })).status, 409)
+  const recovered = await waitFor(s => s.bookings[0].delivered)
+  assert.ok(recovered.bookings[0].attempts >= 2)
+  assert.deepEqual(recovered.inbox, pending.inbox)
+  assert.equal(recovered.inbox[0].guest, sms.guest)
+})
+
+test('invalid contact details and unknown reservations are rejected', async t => {
+  const { book, setGuest, changeContact } = await setup(t)
+  assert.equal((await book({ ...booking, channel: 'sms' })).status, 400)
+  assert.equal((await changeContact(sms, 'unknown')).status, 404)
+  await setGuest({ online: false })
+  await book()
+  assert.equal((await changeContact({ guest: booking.guest })).status, 400)
+  assert.equal((await changeContact({ channel: 'email', guest: sms.guest })).status, 400)
+  assert.equal((await changeContact({ channel: 'sms', guest: '123' })).status, 400)
+})
+
+test('an email already in flight cannot expose the code or delay its replacement', async t => {
+  const { book, changeContact, waitFor } = await setup(t)
+  const send = globalThis.fetch
+  let staleStatus: number | undefined
+  // Switch to a different email after the worker reads the booking but before receipt.
+  t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+    if (String(args[0]).endsWith('/confirmations/email') && staleStatus === undefined) {
+      await changeContact({ channel: 'email', guest: 'new@example.com' })
+      const oldAttempt = await send(...args)
+      staleStatus = oldAttempt.status
+      return oldAttempt
+    }
+    return send(...args)
+  })
+  await book()
+  const { inbox, bookings } = await waitFor(s => s.bookings[0].delivered)
+  assert.equal(staleStatus, 409)
+  assert.equal(bookings[0].attempts, 1)
+  assert.deepEqual(inbox.map(m => m.guest), ['new@example.com'])
 })

@@ -50,6 +50,17 @@ label { font-size: 13.5px; font-weight: 570 }
 .field:focus-within { border-color: #947af5; box-shadow: 0 0 0 3px #ede9ff }
 .field button { padding: 8px; margin-right: -8px; color: #747f96 }
 .field button:hover { color: var(--purple) }
+.field select { height: 64%; padding-right: 8px; border: 0; border-right: 1px solid var(--border); background: white; color: var(--purple); font: inherit; font-weight: 600; cursor: pointer }
+#waiting { margin-top: 22px; padding-block: 20px }
+#waiting h2 { font-size: 16px }
+#editable > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 13px; overflow-wrap: anywhere }
+#editable span { color: var(--muted); flex: 1 1 180px }
+#editable button { color: var(--purple); padding: 7px 10px; background: #f2efff; border-radius: 7px }
+#contactForm { margin-top: 20px }
+#editInfo { overflow-wrap: anywhere }
+#editError { color: #ad3039 }
+#editError:empty { display: none }
+.event .changed { color: #6242c8; background: #efeaff }
 .primary { width: 100%; margin-top: 5px; height: 46px; border-radius: 9px; color: white; font-weight: 600; font-size: 14.5px; background: linear-gradient(110deg,#7350ef,#603ce0); box-shadow: 0 2px 4px #4527bf26 }
 .primary:hover { color: white; filter: brightness(.94) }
 #error:not(:empty) { color: #ad3039; margin-top: 12px; line-height: 1.5 }

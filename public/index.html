@@ -36,7 +36,7 @@
     <div class="intro">
       <div>
         <h1>Booking confirmations</h1>
-        <p>Create a booking and follow its confirmation from the server to the guest.</p>
+        <p>Send by email or SMS. Take the guest offline to change a pending contact.</p>
       </div>
       <span id="connection" role="status">Connecting</span>
     </div>
@@ -55,7 +55,10 @@
           </div>
           <label for="guest">Guest contact</label>
           <div class="field">
-            <svg><use href="#at"/></svg>
+            <select id="channel" aria-label="Delivery channel">
+              <option value="email">Email</option>
+              <option value="sms">SMS</option>
+            </select>
             <input id="guest" value="ana@example.com" required maxlength="160" pattern=".*\S.*" autocomplete="off">
           </div>
           <button type="submit" class="primary"><svg><use href="#plus"/></svg>Create booking</button>
@@ -83,6 +86,10 @@
       </section>
     </div>
 
+    <section id="waiting" hidden>
+      <h2>Awaiting receipt</h2>
+      <div id="editable"></div>
+    </section>
     <section class="log">
       <div class="heading">
         <h2><span class="icon"><svg><use href="#activity"/></svg></span>Delivery log</h2>
@@ -93,13 +100,30 @@
     <footer>Local simulation only. No emails or external messages are sent.</footer>
   </main>
 
+  <dialog id="edit" aria-labelledby="editTitle">
+    <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <h2 id="editTitle">Change contact</h2>
+    <p id="editInfo"></p>
+    <form id="contactForm">
+      <label for="newGuest">New contact</label>
+      <div class="field">
+        <select id="newChannel" aria-label="New delivery channel">
+          <option value="email">Email</option>
+          <option value="sms">SMS</option>
+        </select>
+        <input id="newGuest" required maxlength="160" pattern=".*\S.*" autocomplete="off">
+      </div>
+      <button class="primary">Save contact</button>
+      <p id="editError" role="alert"></p>
+    </form>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
     <h2 id="guideTitle">How delivery works</h2>
     <ol>
       <li><b>Create a booking.</b> The server saves a unique code and a pending delivery together. The response contains only the reservation ID.</li>
-      <li><b>Try going offline.</b> Switch the guest offline before booking. The server retries after 2, 4, 8 and then every 10 seconds. Switch back online to let the next attempt through.</li>
-      <li><b>Drop an acknowledgement.</b> Turn this on before a new booking. The guest saves the message but loses the reply. On retry, it recognizes the code and replies without adding a second copy.</li>
+      <li><b>Change contact.</b> Switch the guest offline before booking. Select Change contact, switch from email to SMS, and save. Bring the guest online. Only the new number receives the code.</li>
+      <li><b>Drop an acknowledgement.</b> Turn this on before a new booking. The guest saves the message but loses the reply. On retry, it recognizes the reservation ID and replies without adding a second copy.</li>
       <li><b>Look up a booking.</b> Select a code in the guest inbox to run the GET request and see the saved details.</li>
     </ol>
   </dialog>

@@ -2,19 +2,27 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Booking confirmation delivery",
-    "version": "1.0.0",
-    "description": "Keep the [guest inbox](/) open in another tab. Expand POST, choose a fresh reservation ID and select **Execute**. Copy the five-character code from the inbox into GET. All delivery stays on this machine."
+    "version": "1.1.0",
+    "description": "Open the [demo](/) in another tab and take the guest offline. Create a fresh email booking, PATCH its contact to SMS, then bring the guest online. Use the inbox code in GET. Both channels stay local."
   },
   "paths": {
     "/bookings": {
       "post": {
         "tags": ["Bookings"],
         "summary": "Create a booking and queue its confirmation",
-        "description": "The guest receives the code separately. Repeating the same reservation ID and guest returns the same response without creating another confirmation. The server trims both values and ignores extra fields.",
+        "description": "Choose email (default) or sms. Repeating an ID and its current contact creates no new confirmation. To redirect an existing booking, use PATCH.",
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/Booking" } }
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/Booking" },
+                  { "type": "object", "properties": { "channel": { "$ref": "#/components/schemas/Channel" } } }
+                ]
+              },
+              "example": { "reservationId": "R123", "channel": "email", "guest": "ana@example.com" }
+            }
           }
         },
         "responses": {
@@ -32,6 +40,39 @@
             }
           },
           "400": { "$ref": "#/components/responses/InvalidBooking" },
+          "409": { "$ref": "#/components/responses/GuestConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "500": { "$ref": "#/components/responses/StorageFailure" }
+        }
+      }
+    },
+    "/bookings/{reservationId}/contact": {
+      "patch": {
+        "tags": ["Bookings"],
+        "summary": "Redirect an unreceived confirmation",
+        "description": "Provide the channel and its destination together. An identical update is a no-op. The first guest receipt locks the contact even when the HTTP reply is lost.",
+        "parameters": [
+          { "in": "path", "name": "reservationId", "required": true, "schema": { "$ref": "#/components/schemas/ReservationId" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object", "required": ["channel", "guest"],
+                "properties": {
+                  "channel": { "$ref": "#/components/schemas/Channel" },
+                  "guest": { "$ref": "#/components/schemas/Destination" }
+                }
+              },
+              "example": { "channel": "sms", "guest": "+12025550123" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Contact saved or already current." },
+          "400": { "$ref": "#/components/responses/InvalidBooking" },
+          "404": { "$ref": "#/components/responses/UnknownCode" },
           "409": { "$ref": "#/components/responses/GuestConflict" },
           "413": { "$ref": "#/components/responses/TooLarge" },
           "500": { "$ref": "#/components/responses/StorageFailure" }
@@ -70,16 +111,18 @@
       "ReservationId": {
         "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S", "example": "R123"
       },
+      "Channel": { "type": "string", "enum": ["email", "sms"] },
+      "Destination": {
+        "type": "string", "maxLength": 160,
+        "description": "Email address or international SMS number (+ followed by 8 to 15 digits, no leading zero).",
+        "example": "ana@example.com"
+      },
       "Booking": {
         "type": "object",
         "required": ["reservationId", "guest"],
         "properties": {
           "reservationId": { "$ref": "#/components/schemas/ReservationId" },
-          "guest": {
-            "type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S",
-            "description": "Local inbox identifier. No email is sent.",
-            "example": "ana@example.com"
-          }
+          "guest": { "$ref": "#/components/schemas/Destination" }
         }
       },
       "Error": {
@@ -94,7 +137,7 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "GuestConflict": {
-        "description": "Another guest already has this reservation ID.",
+        "description": "Conflicting booking or confirmation already received.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "TooLarge": {
@@ -106,7 +149,7 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "UnknownCode": {
-        "description": "No booking matches this code.",
+        "description": "Booking not found.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "StorageFailure": {

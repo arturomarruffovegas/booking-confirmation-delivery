@@ -1,44 +1,55 @@
 # Booking confirmation delivery
 
-The API saves a booking and sends its five-character code to a simulated guest over local HTTP. The server retries until the guest acknowledges receipt. The guest keeps one inbox entry per code.
+This branch adds email, SMS and contact changes to the local simulator. No real messages are sent.
+
+1. Email and SMS share one reservation ID and one confirmation code.
+2. Changing a pending contact increments its revision and makes delivery due immediately.
+3. Each attempt carries only the ID and revision. The simulator rejects stale attempts before revealing the code.
+4. Contact changes and guest receipts use the same write queue, so only one can win the race.
+5. The first saved receipt locks the destination. If its HTTP reply is lost, retries return 204 without a second message.
 
 ## HOW TO RUN
 
-Use **Node.js 24** and npm. Run both commands in the folder containing `package.json`.
+Use Node.js 24 and npm. From the `change-1` branch, run these commands in the project folder.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open the [demo](http://127.0.0.1:3000/). The API and guest start together. Use a new reservation ID for each scenario.
+Open the [demo](http://127.0.0.1:3000/). The API and simulator start together. Use a fresh reservation ID for each example.
 
-| Scenario | Steps | Expected result |
+| Try | Steps | What to look for |
 | --- | --- | --- |
-| Normal delivery | Select **Create booking**, then **View booking** in the guest inbox. | The code opens the saved booking details. |
-| Offline guest | Switch the guest **Offline**, create a booking and wait for **Retry**. Switch back **Online**. | The next successful attempt delivers the pending code. |
-| Lost reply | Enable **Drop next acknowledgement** and create a booking. | The log shows **Skipped**, then **Delivered** on retry. Only one message appears. |
-| Restart | Stop the server with Ctrl+C while a delivery is pending. Run `npm start` again. | The guest starts online and pending deliveries resume. |
+| Change email to SMS | Switch the guest **Offline**. Create an email booking. Under **Awaiting receipt**, select **Change contact**, choose **SMS**, save and switch back **Online**. | One SMS appears. Select **View booking** to see the new number. |
+| Lose a reply | While online, enable **Drop next acknowledgement** and create a booking. | The log shows **Skipped** and then **Delivered**. The inbox keeps one copy. |
+| Restart | Stop the server with Ctrl+C while a booking is pending. Run `npm start` again. | The guest starts online and delivery resumes. |
 
-To try the API directly, open [Swagger UI](http://127.0.0.1:3000/docs). Execute `POST /bookings` with the sample JSON and a fresh ID. The `202` response contains only the reservation ID. Copy the code from the guest inbox into `GET /{code}` and select **Execute**.
+In [Swagger UI](http://127.0.0.1:3000/docs), try these requests in order. Keep the guest offline for the first two.
 
-Run `npm test` for four integration tests and `npm run typecheck` to check TypeScript.
+| Request | JSON body | Result |
+| --- | --- | --- |
+| `POST /bookings` | `{"reservationId":"R456","guest":"ana@example.com"}` | `202` with only the ID. Email is the default. |
+| `PATCH /bookings/R456/contact` | `{"channel":"sms","guest":"+12025550123"}` | `204` with no body. Bring the guest online. |
+| `GET /{code}` | Use the code from the guest inbox. | `200` with the ID and updated contact. |
+
+Run `npm test` for eight integration tests, including an in-flight contact change. Run `npm run typecheck` to check TypeScript.
 
 ## ASSUMPTIONS
 
-- Repeating a reservation ID with the same guest reuses the booking. A different guest returns `409`.
-- One process serializes file updates. It checks for code collisions and saves the booking with its pending status in `data/bookings.json`.
-- One simulator handles all contacts. It saves each code once in `data/inbox.json` before replying with `204`. It also acknowledges duplicates.
-- Each attempt times out after two seconds. Retries wait 2, 4, 8 and then 10 seconds indefinitely. Delivery depends on the guest and reply path eventually recovering.
+- The acknowledgement happens when the guest saves a receipt in `data/inbox.json`. A different contact after that gets `409` even if the worker is still waiting for the HTTP reply. A code the guest already saw cannot be recalled.
+- The API and both simulated channels share one process, a single online switch and a file queue. [The worker](src/delivery.ts) sends a local HTTP request to the selected channel. [The guest](src/guest.ts) checks the current destination and saves the receipt under the same [lock](src/storage.ts) used for contact changes.
+- A repeated POST with the current contact reuses the booking. A different contact gets `409`. A PATCH with the current contact is a no-op. SMS numbers use `+` and 8 to 15 digits. Records from `main` default to email.
+- The booking, unique code and retry state persist together in `data/bookings.json`. Attempts time out after two seconds. Retries wait 2, 4, 8 and then 10 seconds indefinitely, assuming eventual recovery.
 
 ## NOT BUILT
 
-Real notifications, authentication, rate limiting and multi-server support. Use synthetic data only. The demo exposes the guest inbox and rewrites whole JSON files on updates.
+Real providers, authentication, rate limits and multi-server coordination. Use synthetic data only. The demo exposes the inbox and rewrites whole JSON files. With real providers I would send a revocable link and verify the current contact before showing the code.
 
 ## AI LOG
 
-I used OpenAI Codex for design, implementation, tests, UI, Swagger and documentation. Codex ran the checks and verified the delivery and lookup flows in a browser.
+I used OpenAI Codex for design, implementation, tests, UI, Swagger and documentation. Codex also ran the checks and exercised the contact change and lookup in a browser.
 
 ## TIME SPENT
 
-About 22 minutes of recorded session time, including design, implementation, verification and packaging.
+About 22 minutes of recorded session time for the original submission. About 7 additional minutes for the branch implementation and initial checks, excluding the written defense and recording.

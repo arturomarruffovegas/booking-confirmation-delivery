@@ -3,7 +3,7 @@ const form = byId('booking')
 const reservation = byId('reservation')
 const labels = {
   system: 'System', queued: 'Queued', existing: 'Existing', received: 'Received',
-  duplicate: 'Skipped', lost: 'Lost ACK', retry: 'Retry', ack: 'Delivered'
+  duplicate: 'Skipped', lost: 'Lost ACK', retry: 'Retry', ack: 'Delivered', changed: 'Updated'
 }
 
 function element(tag, text) {
@@ -23,11 +23,16 @@ function eventRow({ kind, message, reservationId, time }) {
   return row
 }
 
-function receipt({ guest, reservationId, confirmationCode }) {
+function destination({ channel, guest }) {
+  return (channel === 'sms' ? 'SMS' : 'Email') + ' · ' + guest
+}
+
+function receipt(message) {
+  const { reservationId, confirmationCode } = message
   const row = document.createElement('div')
   row.className = 'receipt'
   const details = document.createElement('div')
-  details.append(element('strong', reservationId), element('small', guest))
+  details.append(element('strong', reservationId), element('small', destination(message)))
   const code = document.createElement('button')
   code.append(element('span', confirmationCode), element('small', 'View booking →'))
   code.title = 'Look up this booking'
@@ -45,6 +50,21 @@ function receipt({ guest, reservationId, confirmationCode }) {
   return row
 }
 
+function pendingRow(booking) {
+  const row = document.createElement('div')
+  const button = element('button', 'Change contact')
+  button.onclick = () => {
+    byId('editInfo').textContent = 'Reservation ' + booking.reservationId + ' will keep its original code.'
+    byId('contactForm').dataset.id = booking.reservationId
+    byId('newChannel').value = booking.channel
+    byId('newGuest').value = booking.guest
+    byId('editError').textContent = ''
+    byId('edit').showModal()
+  }
+  row.append(element('strong', booking.reservationId), element('span', destination(booking)), button)
+  return row
+}
+
 let snapshot
 function render(state) {
   const { online, dropNextAck, bookings, inbox, events } = state
@@ -56,6 +76,10 @@ function render(state) {
   byId('emptyDetail').textContent = online ? 'The guest’s code will appear here.' : 'Go online to receive pending confirmations.'
 
   const delivered = bookings.filter(row => row.delivered).length
+  const received = new Set(inbox.map(message => message.reservationId))
+  const waiting = bookings.filter(b => !b.delivered && !received.has(b.reservationId))
+  byId('waiting').hidden = !waiting.length
+  byId('editable').replaceChildren(...waiting.map(pendingRow))
   byId('pending').textContent = (bookings.length - delivered) + ' pending'
   byId('delivered').textContent = delivered + ' delivered'
   byId('events').replaceChildren(...events.map(eventRow))
@@ -100,12 +124,30 @@ function newId() {
 }
 
 byId('generate').onclick = newId
+function sampleContact(channel) {
+  return channel === 'sms' ? '+12025550123' : 'ana@example.com'
+}
+byId('channel').onchange = () => { byId('guest').value = sampleContact(byId('channel').value) }
+byId('newChannel').onchange = () => { byId('newGuest').value = sampleContact(byId('newChannel').value) }
+byId('contactForm').onsubmit = async event => {
+  event.preventDefault()
+  const id = encodeURIComponent(event.target.dataset.id)
+  try {
+    await send('PATCH', '/bookings/' + id + '/contact', {
+      channel: byId('newChannel').value, guest: byId('newGuest').value
+    })
+    byId('edit').close()
+    await refresh()
+  } catch (error) {
+    byId('editError').textContent = error.message
+  }
+}
 form.onsubmit = async event => {
   event.preventDefault()
   const button = form.querySelector('.primary')
   button.disabled = true
   try {
-    await send('POST', '/bookings', { reservationId: reservation.value, guest: byId('guest').value })
+    await send('POST', '/bookings', { reservationId: reservation.value, channel: byId('channel').value, guest: byId('guest').value })
     newId()
     await refresh()
   } catch (error) {

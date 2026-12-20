@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { JsonFile } from './storage.ts'
-import { deliverPending, saveBooking, type Booking, type Confirmation, type Log } from './delivery.ts'
+import { changeContact, deliverPending, parseContact, saveBooking, type Booking, type Confirmation, type Log } from './delivery.ts'
 import { createGuest } from './guest.ts'
 
 const root = join(import.meta.dirname, '..')
@@ -24,36 +24,61 @@ export async function start({ port = 3000, dataDir = join(root, 'data'), generat
   await mkdir(dataDir, { recursive: true })
   const bookings = new JsonFile<Booking>(join(dataDir, 'bookings.json'))
   const inbox = new JsonFile<Confirmation>(join(dataDir, 'inbox.json'))
+  // Files created on main predate explicit channels and contact revisions.
+  if ((await bookings.read()).some(row => !row.revision)) {
+    await bookings.update(rows => {
+      for (const row of rows) {
+        row.channel ??= 'email'
+        row.revision ??= 1
+      }
+    })
+  }
+  if ((await inbox.read()).some(message => !message.channel)) {
+    await inbox.update(messages => {
+      for (const message of messages) message.channel ??= 'email'
+    })
+  }
   const events: { kind: string, message: string, reservationId?: string, time: number }[] = []
   const log: Log = (kind, message, reservationId) => {
     events.unshift({ kind, message, reservationId, time: Date.now() })
     if (events.length > 60) events.pop()
   }
-  const guest = createGuest(inbox, log)
+  const guest = createGuest(bookings, inbox, log)
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '8kb' }))
 
   app.post('/bookings', async (req, res) => {
     const id = typeof req.body?.reservationId === 'string' ? req.body.reservationId.trim() : ''
-    const contact = typeof req.body?.guest === 'string' ? req.body.guest.trim() : ''
-    if (!id || id.length > 80 || !contact || contact.length > 160) {
-      return res.status(400).json({ error: 'Provide a reservation ID (1–80 characters) and guest (1–160 characters).' })
+    const contact = parseContact(req.body?.channel === undefined ? 'email' : req.body.channel, req.body?.guest)
+    if (!id || id.length > 80 || !contact) {
+      return res.status(400).json({ error: 'Provide an ID (1–80 characters) and a valid email address or international SMS number.' })
     }
 
     const result = await saveBooking(bookings, id, contact, generateCode)
-    if (result === 'conflict') return res.status(409).json({ error: 'This reservation ID belongs to a different guest.' })
-    if (result === 'created') log('queued', 'Booking saved. Confirmation queued.', id)
+    if (result === 'conflict') return res.status(409).json({ error: 'This booking exists. Use Change contact while it is pending.' })
+    if (result === 'created') log('queued', `Booking saved. Confirmation queued for ${contact.guest}.`, id)
     else log('existing', 'Booking already exists. No new confirmation queued.', id)
     res.status(202).json({ reservationId: id })
   })
 
-  // The demo can see delivered messages only through the guest's separate inbox.
+  app.patch('/bookings/:reservationId/contact', async (req, res) => {
+    const contact = parseContact(req.body?.channel, req.body?.guest)
+    if (!contact) return res.status(400).json({ error: 'Provide a channel and a matching email address or international SMS number.' })
+    const id = req.params.reservationId
+    const result = await changeContact(bookings, inbox, id, contact)
+    if (result === 'missing') return res.status(404).json({ error: 'Booking not found.' })
+    if (result === 'received') return res.status(409).json({ error: 'The guest already received this confirmation.' })
+    if (result === 'changed') log('changed', `Contact changed to ${contact.guest}. Previous attempts are obsolete.`, id)
+    res.status(204).end()
+  })
+
+  // The demo can see confirmation codes only through the guest's separate inbox.
   app.get('/demo/state', async (_req, res) => {
     const rows = await bookings.read()
     res.set('Cache-Control', 'no-store').json({
       ...guest.settings, events, inbox: await inbox.read(),
-      bookings: rows.map(({ reservationId, guest, attempts, delivered }) => ({ reservationId, guest, attempts, delivered }))
+      bookings: rows.map(({ reservationId, guest, channel, attempts, delivered }) => ({ reservationId, guest, channel, attempts, delivered }))
     })
   })
   app.patch('/demo/guest', (req, res) => {

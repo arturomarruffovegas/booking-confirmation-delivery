@@ -18,17 +18,21 @@ export class JsonFile<T> {
     }
   }
 
-  update<R>(change: (rows: T[]) => R): Promise<R> {
-    const write = this.pending.then(async () => {
+  // A contact change and the guest's receipt must take turns on this same queue.
+  exclusive<R>(work: () => Promise<R>): Promise<R> {
+    const operation = this.pending.then(work)
+    this.pending = operation.then(() => {}, () => {})
+    return operation
+  }
+
+  update<R>(change: (rows: T[]) => R | Promise<R>): Promise<R> {
+    return this.exclusive(async () => {
       const rows = await this.read()
-      const result = change(rows)
+      const result = await change(rows)
       const temporary = this.path + '.tmp'
       await writeFile(temporary, JSON.stringify(rows, null, 2), { flush: true })
       await rename(temporary, this.path)
       return result
     })
-    // Report failures to this caller without blocking all future writes.
-    this.pending = write.then(() => {}, () => {})
-    return write
   }
 }
